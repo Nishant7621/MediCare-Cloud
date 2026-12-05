@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "MediCare Cloud",
+    "slug": "medicare-cloud",
+    "version": "1.0.0",
+    "scheme": "medicarecloud",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "com.nishant.medicarecloud",
+      "permissions": ["INTERNET", "ACCESS_NETWORK_STATE"]
+    },
+    "plugins": ["expo-router", "expo-sqlite"]
+  }
+}

@@ -11,6 +11,25 @@
     "AllowedWebOrigin": {
       "Type": "String",
       "Default": "*"
+    },
+    "EmailFromAddress": {
+      "Type": "String",
+      "Default": "noreply@medicare-cloud.local"
+    }
+  },
+  "Globals": {
+    "Function": {
+      "Runtime": "nodejs22.x",
+      "Timeout": 30,
+      "MemorySize": 512,
+      "Environment": {
+        "Variables": {
+          "NODE_ENV": { "Ref": "EnvironmentName" },
+          "DYNAMODB_TABLE_NAME": { "Ref": "MediCareTable" },
+          "S3_PRIVATE_BUCKET_NAME": { "Ref": "PrivateReportsBucket" },
+          "EMAIL_FROM": { "Ref": "EmailFromAddress" }
+        }
+      }
     }
   },
   "Resources": {
@@ -89,6 +108,126 @@
           ]
         }
       }
+    },
+    "DefineAuthChallengeFn": {
+      "Type": "AWS::Serverless::Function",
+      "Properties": {
+        "CodeUri": "../backend/",
+        "Handler": "src/handlers/cognitoTriggers.defineAuthChallenge"
+      }
+    },
+    "CreateAuthChallengeFn": {
+      "Type": "AWS::Serverless::Function",
+      "Properties": {
+        "CodeUri": "../backend/",
+        "Handler": "src/handlers/cognitoTriggers.createAuthChallenge",
+        "Policies": [
+          {
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": ["ses:SendEmail", "ses:SendRawEmail"],
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "VerifyAuthChallengeFn": {
+      "Type": "AWS::Serverless::Function",
+      "Properties": {
+        "CodeUri": "../backend/",
+        "Handler": "src/handlers/cognitoTriggers.verifyAuthChallengeResponse"
+      }
+    },
+    "MediCareUserPool": {
+      "Type": "AWS::Cognito::UserPool",
+      "Properties": {
+        "UserPoolName": {
+          "Fn::Sub": "MediCareUserPool-${EnvironmentName}"
+        },
+        "UsernameAttributes": ["email"],
+        "AutoVerifiedAttributes": ["email"],
+        "VerificationMessageTemplate": {
+          "DefaultEmailOption": "CONFIRM_WITH_CODE",
+          "EmailSubject": "MediCare Cloud - Verify your email",
+          "EmailMessage": "Your MediCare Cloud verification OTP code is {####}."
+        },
+        "Schema": [
+          {
+            "Name": "role",
+            "AttributeDataType": "String",
+            "Mutable": true,
+            "Required": false
+          },
+          {
+            "Name": "fullName",
+            "AttributeDataType": "String",
+            "Mutable": true,
+            "Required": false
+          }
+        ],
+        "Policies": {
+          "PasswordPolicy": {
+            "MinimumLength": 8,
+            "RequireLowercase": true,
+            "RequireNumbers": true,
+            "RequireSymbols": false,
+            "RequireUppercase": true
+          }
+        },
+        "LambdaConfig": {
+          "DefineAuthChallenge": { "Fn::GetAtt": ["DefineAuthChallengeFn", "Arn"] },
+          "CreateAuthChallenge": { "Fn::GetAtt": ["CreateAuthChallengeFn", "Arn"] },
+          "VerifyAuthChallengeResponse": { "Fn::GetAtt": ["VerifyAuthChallengeFn", "Arn"] }
+        }
+      }
+    },
+    "DefineAuthChallengePermission": {
+      "Type": "AWS::Lambda::Permission",
+      "Properties": {
+        "Action": "lambda:InvokeFunction",
+        "FunctionName": { "Fn::GetAtt": ["DefineAuthChallengeFn", "Arn"] },
+        "Principal": "cognito-idp.amazonaws.com",
+        "SourceArn": { "Fn::GetAtt": ["MediCareUserPool", "Arn"] }
+      }
+    },
+    "CreateAuthChallengePermission": {
+      "Type": "AWS::Lambda::Permission",
+      "Properties": {
+        "Action": "lambda:InvokeFunction",
+        "FunctionName": { "Fn::GetAtt": ["CreateAuthChallengeFn", "Arn"] },
+        "Principal": "cognito-idp.amazonaws.com",
+        "SourceArn": { "Fn::GetAtt": ["MediCareUserPool", "Arn"] }
+      }
+    },
+    "VerifyAuthChallengePermission": {
+      "Type": "AWS::Lambda::Permission",
+      "Properties": {
+        "Action": "lambda:InvokeFunction",
+        "FunctionName": { "Fn::GetAtt": ["VerifyAuthChallengeFn", "Arn"] },
+        "Principal": "cognito-idp.amazonaws.com",
+        "SourceArn": { "Fn::GetAtt": ["MediCareUserPool", "Arn"] }
+      }
+    },
+    "MediCareUserPoolClient": {
+      "Type": "AWS::Cognito::UserPoolClient",
+      "Properties": {
+        "ClientName": {
+          "Fn::Sub": "MediCareClient-${EnvironmentName}"
+        },
+        "UserPoolId": { "Ref": "MediCareUserPool" },
+        "GenerateSecret": false,
+        "ExplicitAuthFlows": [
+          "ALLOW_CUSTOM_AUTH",
+          "ALLOW_USER_PASSWORD_AUTH",
+          "ALLOW_USER_SRP_AUTH",
+          "ALLOW_REFRESH_TOKEN_AUTH"
+        ],
+        "ReadAttributes": ["email", "email_verified", "custom:role", "custom:fullName"],
+        "WriteAttributes": ["email", "custom:role", "custom:fullName"]
+      }
     }
   },
   "Outputs": {
@@ -99,6 +238,14 @@
     "PrivateReportsBucketName": {
       "Description": "Private S3 bucket name for medical reports",
       "Value": { "Ref": "PrivateReportsBucket" }
+    },
+    "CognitoUserPoolId": {
+      "Description": "Cognito User Pool ID",
+      "Value": { "Ref": "MediCareUserPool" }
+    },
+    "CognitoUserPoolClientId": {
+      "Description": "Cognito App Client ID",
+      "Value": { "Ref": "MediCareUserPoolClient" }
     }
   }
 }

@@ -1,0 +1,14 @@
+{
+  "name": "medicare-cloud-tests",
+  "version": "1.0.0",
+  "description": "Automated Jest + Supertest + AWS SDK Mock test suite for MediCare Cloud",
+  "scripts": {
+    "test": "jest",
+    "test:coverage": "jest --coverage"
+  },
+  "devDependencies": {
+    "aws-sdk-client-mock": "^4.1.0",
+    "jest": "^29.7.0",
+    "supertest": "^7.0.0"
+  }
+}

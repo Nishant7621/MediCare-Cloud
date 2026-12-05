@@ -15,6 +15,15 @@
     "EmailFromAddress": {
       "Type": "String",
       "Default": "noreply@medicare-cloud.local"
+    },
+    "RazorpayKeyId": {
+      "Type": "String",
+      "Default": ""
+    },
+    "RazorpayKeySecret": {
+      "Type": "String",
+      "NoEcho": true,
+      "Default": ""
     }
   },
   "Globals": {
@@ -228,9 +237,185 @@
         "ReadAttributes": ["email", "email_verified", "custom:role", "custom:fullName"],
         "WriteAttributes": ["email", "custom:role", "custom:fullName"]
       }
+    },
+    "MediCareHttpApi": {
+      "Type": "AWS::Serverless::HttpApi",
+      "Properties": {
+        "StageName": { "Ref": "EnvironmentName" },
+        "CorsConfiguration": {
+          "AllowOrigins": [{ "Ref": "AllowedWebOrigin" }],
+          "AllowHeaders": ["Content-Type", "Authorization", "X-Requested-With"],
+          "AllowMethods": ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+          "MaxAge": 600
+        }
+      }
+    },
+    "MediCareApiFunction": {
+      "Type": "AWS::Serverless::Function",
+      "Properties": {
+        "CodeUri": "../backend/",
+        "Handler": "src/handlers/apiHandler.handler",
+        "Environment": {
+          "Variables": {
+            "COGNITO_USER_POOL_ID": { "Ref": "MediCareUserPool" },
+            "COGNITO_CLIENT_ID": { "Ref": "MediCareUserPoolClient" },
+            "ALLOWED_ORIGINS": { "Ref": "AllowedWebOrigin" },
+            "RAZORPAY_KEY_ID": { "Ref": "RazorpayKeyId" },
+            "RAZORPAY_KEY_SECRET": { "Ref": "RazorpayKeySecret" },
+            "WS_API_ENDPOINT": {
+              "Fn::Sub": "https://${MediCareWebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/${EnvironmentName}"
+            }
+          }
+        },
+        "Policies": [
+          {
+            "DynamoDBCrudPolicy": {
+              "TableName": { "Ref": "MediCareTable" }
+            }
+          },
+          {
+            "S3CrudPolicy": {
+              "BucketName": { "Ref": "PrivateReportsBucket" }
+            }
+          },
+          {
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": ["ses:SendEmail", "ses:SendRawEmail"],
+                "Resource": "*"
+              },
+              {
+                "Effect": "Allow",
+                "Action": ["execute-api:ManageConnections"],
+                "Resource": {
+                  "Fn::Sub": "arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${MediCareWebSocketApi}/*"
+                }
+              }
+            ]
+          }
+        ],
+        "Events": {
+          "ApiProxy": {
+            "Type": "HttpApi",
+            "Properties": {
+              "ApiId": { "Ref": "MediCareHttpApi" },
+              "Path": "/{proxy+}",
+              "Method": "ANY"
+            }
+          },
+          "ApiRoot": {
+            "Type": "HttpApi",
+            "Properties": {
+              "ApiId": { "Ref": "MediCareHttpApi" },
+              "Path": "/",
+              "Method": "ANY"
+            }
+          }
+        }
+      }
+    },
+    "MediCareWebSocketApi": {
+      "Type": "AWS::ApiGatewayV2::Api",
+      "Properties": {
+        "Name": {
+          "Fn::Sub": "MediCareWebSocket-${EnvironmentName}"
+        },
+        "ProtocolType": "WEBSOCKET",
+        "RouteSelectionExpression": "$request.body.action"
+      }
+    },
+    "MediCareWebSocketFunction": {
+      "Type": "AWS::Serverless::Function",
+      "Properties": {
+        "CodeUri": "../backend/",
+        "Handler": "src/handlers/wsHandler.handler",
+        "Policies": [
+          {
+            "DynamoDBCrudPolicy": {
+              "TableName": { "Ref": "MediCareTable" }
+            }
+          }
+        ]
+      }
+    },
+    "WsConnectIntegration": {
+      "Type": "AWS::ApiGatewayV2::Integration",
+      "Properties": {
+        "ApiId": { "Ref": "MediCareWebSocketApi" },
+        "IntegrationType": "AWS_PROXY",
+        "IntegrationUri": {
+          "Fn::Sub": "arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${MediCareWebSocketFunction.Arn}/invocations"
+        }
+      }
+    },
+    "WsConnectRoute": {
+      "Type": "AWS::ApiGatewayV2::Route",
+      "Properties": {
+        "ApiId": { "Ref": "MediCareWebSocketApi" },
+        "RouteKey": "$connect",
+        "AuthorizationType": "NONE",
+        "Target": { "Fn::Sub": "integrations/${WsConnectIntegration}" }
+      }
+    },
+    "WsDisconnectRoute": {
+      "Type": "AWS::ApiGatewayV2::Route",
+      "Properties": {
+        "ApiId": { "Ref": "MediCareWebSocketApi" },
+        "RouteKey": "$disconnect",
+        "AuthorizationType": "NONE",
+        "Target": { "Fn::Sub": "integrations/${WsConnectIntegration}" }
+      }
+    },
+    "WsDefaultRoute": {
+      "Type": "AWS::ApiGatewayV2::Route",
+      "Properties": {
+        "ApiId": { "Ref": "MediCareWebSocketApi" },
+        "RouteKey": "$default",
+        "AuthorizationType": "NONE",
+        "Target": { "Fn::Sub": "integrations/${WsConnectIntegration}" }
+      }
+    },
+    "WsDeployment": {
+      "Type": "AWS::ApiGatewayV2::Deployment",
+      "DependsOn": ["WsConnectRoute", "WsDisconnectRoute", "WsDefaultRoute"],
+      "Properties": {
+        "ApiId": { "Ref": "MediCareWebSocketApi" }
+      }
+    },
+    "WsStage": {
+      "Type": "AWS::ApiGatewayV2::Stage",
+      "Properties": {
+        "StageName": { "Ref": "EnvironmentName" },
+        "ApiId": { "Ref": "MediCareWebSocketApi" },
+        "DeploymentId": { "Ref": "WsDeployment" }
+      }
+    },
+    "WsLambdaPermission": {
+      "Type": "AWS::Lambda::Permission",
+      "Properties": {
+        "Action": "lambda:InvokeFunction",
+        "FunctionName": { "Ref": "MediCareWebSocketFunction" },
+        "Principal": "apigateway.amazonaws.com",
+        "SourceArn": {
+          "Fn::Sub": "arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${MediCareWebSocketApi}/*/*"
+        }
+      }
     }
   },
   "Outputs": {
+    "HttpApiUrl": {
+      "Description": "HTTP API Gateway endpoint URL",
+      "Value": {
+        "Fn::Sub": "https://${MediCareHttpApi}.execute-api.${AWS::Region}.amazonaws.com/${EnvironmentName}"
+      }
+    },
+    "WebSocketApiUrl": {
+      "Description": "WebSocket API endpoint URL",
+      "Value": {
+        "Fn::Sub": "wss://${MediCareWebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/${EnvironmentName}"
+      }
+    },
     "DynamoDBTableName": {
       "Description": "Single-Table DynamoDB table name",
       "Value": { "Ref": "MediCareTable" }

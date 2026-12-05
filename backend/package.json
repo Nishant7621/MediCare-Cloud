@@ -1,0 +1,33 @@
+{
+  "name": "medicare-cloud-backend",
+  "version": "1.0.0",
+  "description": "Serverless AWS Lambda Express API for MediCare Cloud",
+  "main": "src/handlers/apiHandler.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "npm --prefix ../tests test",
+    "test:coverage": "npm --prefix ../tests run test:coverage"
+  },
+  "dependencies": {
+    "@aws-sdk/client-apigatewaymanagementapi": "^3.700.0",
+    "@aws-sdk/client-cognito-identity-provider": "^3.700.0",
+    "@aws-sdk/client-dynamodb": "^3.700.0",
+    "@aws-sdk/client-s3": "^3.700.0",
+    "@aws-sdk/client-ses": "^3.700.0",
+    "@aws-sdk/lib-dynamodb": "^3.700.0",
+    "@aws-sdk/s3-request-presigner": "^3.700.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.1",
+    "express-rate-limit": "^7.4.1",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "jwks-rsa": "^3.1.0",
+    "multer": "^2.5.0",
+    "nodemailer": "^6.9.16",
+    "razorpay": "^2.9.4",
+    "serverless-http": "^3.2.0",
+    "zod": "^3.23.8"
+  }
+}

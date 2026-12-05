@@ -1,0 +1,36 @@
+const express = require('express');
+const cors = require('cors');
+const helmet = require('helmet');
+const config = require('./config/env');
+const healthRoutes = require('./routes/healthRoutes');
+
+const app = express();
+
+app.use(helmet());
+app.use(
+  cors({
+    origin: config.allowedOrigins,
+    credentials: true
+  })
+);
+app.use(express.json({ limit: '1mb' }));
+
+app.use('/health', healthRoutes);
+app.use('/api/v1/health', healthRoutes);
+
+app.use((_req, res) => {
+  return res.status(404).json({
+    success: false,
+    message: 'Route not found'
+  });
+});
+
+app.use((err, _req, res, _next) => {
+  const statusCode = err.statusCode || 500;
+  return res.status(statusCode).json({
+    success: false,
+    message: err.message || 'Internal server error'
+  });
+});
+
+module.exports = app;

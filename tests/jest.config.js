@@ -11,7 +11,8 @@ module.exports = {
   ],
   collectCoverageFrom: [
     'backend/src/**/*.js',
-    '!backend/src/server.js'
+    '!backend/src/server.js',
+    '!backend/src/scripts/seedDatabase.js'
   ],
   coverageDirectory: '<rootDir>/tests/coverage',
   coverageThreshold: {

@@ -3,6 +3,8 @@ const cors = require('cors');
 const helmet = require('helmet');
 const config = require('./config/env');
 const healthRoutes = require('./routes/healthRoutes');
+const authRoutes = require('./routes/authRoutes');
+const adminRoutes = require('./routes/adminRoutes');
 
 const app = express();
 
@@ -17,6 +19,8 @@ app.use(express.json({ limit: '1mb' }));
 
 app.use('/health', healthRoutes);
 app.use('/api/v1/health', healthRoutes);
+app.use('/api/v1/auth', authRoutes);
+app.use('/api/v1/admin', adminRoutes);
 
 app.use((_req, res) => {
   return res.status(404).json({

@@ -53,6 +53,29 @@ describe('Health Check API & Lambda Handler', () => {
     expect(parsed.status).toBe('ok');
   });
 
+  test('Serverless Lambda apiHandler strips named API Gateway stage prefix (/prod)', async () => {
+    const stagedEvent = {
+      version: '2.0',
+      routeKey: 'ANY /{proxy+}',
+      rawPath: '/prod/api/v1/health',
+      rawQueryString: '',
+      headers: { host: 'lphms0hr9j.execute-api.ap-southeast-2.amazonaws.com' },
+      requestContext: {
+        stage: 'prod',
+        http: {
+          method: 'GET',
+          path: '/prod/api/v1/health',
+          sourceIp: '127.0.0.1'
+        }
+      },
+      isBase64Encoded: false
+    };
+
+    const result = await handler(stagedEvent, {});
+    expect(result.statusCode).toBe(200);
+    expect(JSON.parse(result.body).status).toBe('ok');
+  });
+
   test('Global error handler formats errors cleanly', async () => {
     const testApp = express();
     testApp.get('/boom-custom', (_req, _res, next) => {

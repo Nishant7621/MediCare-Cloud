@@ -5,6 +5,7 @@ module.exports = {
   coverageProvider: 'v8',
   testMatch: ['<rootDir>/tests/**/*.test.js'],
   testEnvironment: 'node',
+  modulePathIgnorePatterns: ['<rootDir>/.aws-sam', '<rootDir>/frontend-web', '<rootDir>/frontend-mobile'],
   modulePaths: [
     '<rootDir>/backend/node_modules',
     '<rootDir>/tests/node_modules'

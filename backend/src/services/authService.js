@@ -185,6 +185,10 @@ const authService = {
         })
       );
 
+      if (!authRes || !authRes.AuthenticationResult) {
+        throw new UnauthorizedError('Invalid email or password');
+      }
+
       const profile = await userDao.findByEmail(email);
       return {
         tokens: {

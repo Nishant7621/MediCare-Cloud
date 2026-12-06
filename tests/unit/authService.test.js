@@ -85,10 +85,15 @@ describe('User DAO, Email Sender & Cognito OTP Auth Service', () => {
   });
 
   test('authService executes Email+OTP login flow and password fallback flow', async () => {
-    cognitoMock.on(InitiateAuthCommand).resolvesOnce({
-      ChallengeName: 'CUSTOM_CHALLENGE',
-      Session: 'sess-abc'
-    });
+    cognitoMock
+      .on(InitiateAuthCommand)
+      .resolvesOnce({
+        ChallengeName: 'CUSTOM_CHALLENGE',
+        Session: 'sess-abc'
+      })
+      .resolvesOnce({
+        AuthenticationResult: { AccessToken: 'acc2', IdToken: 'id2', RefreshToken: 'ref2', ExpiresIn: 3600 }
+      });
 
     const start = await authService.startEmailOtpLogin({ email: 'pat@test.com' });
     expect(start.session).toBe('sess-abc');
@@ -113,9 +118,6 @@ describe('User DAO, Email Sender & Cognito OTP Auth Service', () => {
     expect(loginRes.tokens.idToken).toBe('id');
     expect(loginRes.user.role).toBe('PATIENT');
 
-    cognitoMock.on(InitiateAuthCommand).resolvesOnce({
-      AuthenticationResult: { AccessToken: 'acc2', IdToken: 'id2', RefreshToken: 'ref2', ExpiresIn: 3600 }
-    });
     const pwdLogin = await authService.loginWithPassword({ email: 'pat@test.com', password: 'Password1' });
     expect(pwdLogin.tokens.accessToken).toBe('acc2');
   });

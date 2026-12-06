@@ -19,9 +19,16 @@ const setRazorpayClientForTest = (client) => {
 };
 
 const getRazorpayCredentials = () => ({
-  keyId: process.env.RAZORPAY_KEY_ID || config.razorpayKeyId,
-  keySecret: process.env.RAZORPAY_KEY_SECRET || config.razorpayKeySecret,
-  webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || config.razorpayWebhookSecret
+  keyId:
+    process.env.RAZORPAY_KEY_ID !== undefined ? process.env.RAZORPAY_KEY_ID : config.razorpayKeyId,
+  keySecret:
+    process.env.RAZORPAY_KEY_SECRET !== undefined
+      ? process.env.RAZORPAY_KEY_SECRET
+      : config.razorpayKeySecret,
+  webhookSecret:
+    process.env.RAZORPAY_WEBHOOK_SECRET !== undefined
+      ? process.env.RAZORPAY_WEBHOOK_SECRET
+      : config.razorpayWebhookSecret
 });
 
 const getRazorpayClient = () => {

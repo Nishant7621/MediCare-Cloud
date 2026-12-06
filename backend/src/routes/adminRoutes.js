@@ -1,5 +1,6 @@
 const express = require('express');
 const auditDao = require('../dao/auditDao');
+const appointmentDao = require('../dao/appointmentDao');
 const { authMiddleware } = require('../middlewares/authMiddleware');
 const { requireRole } = require('../middlewares/rbacMiddleware');
 const { BadRequestError } = require('../utils/errors');
@@ -14,6 +15,18 @@ router.get('/overview', authMiddleware, requireRole('ADMIN'), (req, res) => {
       adminEmail: req.user.email
     }
   });
+});
+
+router.get('/metrics', authMiddleware, requireRole('ADMIN'), async (_req, res, next) => {
+  try {
+    const summary = await appointmentDao.getAppointmentMetricsSummary();
+    return res.status(200).json({
+      success: true,
+      data: summary
+    });
+  } catch (err) {
+    return next(err);
+  }
 });
 
 router.get('/audit-logs', authMiddleware, requireRole('ADMIN'), async (req, res, next) => {

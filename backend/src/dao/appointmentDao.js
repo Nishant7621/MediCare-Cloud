@@ -428,6 +428,80 @@ const appointmentDao = {
       })
     );
     return res.Item || null;
+  },
+
+  getAppointmentMetricsSummary: async () => {
+    const statusCounts = { PENDING: 0, CONFIRMED: 0, COMPLETED: 0, CANCELLED: 0 };
+    const paymentStatusCounts = { UNPAID: 0, PAID: 0, FAILED: 0, REFUNDED: 0 };
+    const dailyMap = new Map();
+    let totalAppointments = 0;
+    let totalPaidRevenue = 0;
+    let lastKey;
+    let page = 0;
+
+    do {
+      const res = await docClient.send(
+        new QueryCommand({
+          TableName: config.dynamoTableName,
+          IndexName: 'GSI1',
+          KeyConditionExpression: 'GSI1PK = :pk',
+          ExpressionAttributeValues: { ':pk': 'ENTITY#APPT' },
+          ProjectionExpression: '#dt, #st, paymentStatus, feeAmount',
+          ExpressionAttributeNames: { '#dt': 'date', '#st': 'status' },
+          Limit: 500,
+          ...(lastKey ? { ExclusiveStartKey: lastKey } : {})
+        })
+      );
+
+      for (const item of res.Items || []) {
+        totalAppointments += 1;
+        const st = item.status || 'PENDING';
+        if (Object.prototype.hasOwnProperty.call(statusCounts, st)) {
+          statusCounts[st] += 1;
+        }
+
+        const paySt = item.paymentStatus || 'UNPAID';
+        if (Object.prototype.hasOwnProperty.call(paymentStatusCounts, paySt)) {
+          paymentStatusCounts[paySt] += 1;
+        }
+        if (paySt === 'PAID') {
+          totalPaidRevenue += Number(item.feeAmount) || 0;
+        }
+
+        const day = item.date || 'unknown';
+        if (!dailyMap.has(day)) {
+          dailyMap.set(day, {
+            date: day,
+            total: 0,
+            pending: 0,
+            confirmed: 0,
+            completed: 0,
+            cancelled: 0
+          });
+        }
+        const entry = dailyMap.get(day);
+        entry.total += 1;
+        if (st === 'PENDING') entry.pending += 1;
+        else if (st === 'CONFIRMED') entry.confirmed += 1;
+        else if (st === 'COMPLETED') entry.completed += 1;
+        else if (st === 'CANCELLED') entry.cancelled += 1;
+      }
+
+      lastKey = res.LastEvaluatedKey;
+      page += 1;
+    } while (lastKey && page < 5);
+
+    const dailySeries = Array.from(dailyMap.values())
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .slice(-14);
+
+    return {
+      totalAppointments,
+      statusCounts,
+      paymentStatusCounts,
+      totalPaidRevenue,
+      dailySeries
+    };
   }
 };
 

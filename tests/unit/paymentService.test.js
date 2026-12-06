@@ -68,8 +68,8 @@ describe('paymentService Branch & Edge-Case Unit Tests', () => {
       'already paid'
     );
 
-    delete process.env.RAZORPAY_KEY_ID;
-    delete process.env.RAZORPAY_KEY_SECRET;
+    process.env.RAZORPAY_KEY_ID = '';
+    process.env.RAZORPAY_KEY_SECRET = '';
     await expect(paymentService.createOrder(patient, { appointmentId: 'APT-1' })).rejects.toThrow(
       'Razorpay credentials are not configured'
     );
@@ -113,7 +113,7 @@ describe('paymentService Branch & Edge-Case Unit Tests', () => {
       })
     ).rejects.toThrow('Matching payment order not found');
 
-    delete process.env.RAZORPAY_KEY_SECRET;
+    process.env.RAZORPAY_KEY_SECRET = '';
     await expect(
       paymentService.verifyOrderPayment(patient, {
         appointmentId: 'APT-1',
@@ -144,7 +144,7 @@ describe('paymentService Branch & Edge-Case Unit Tests', () => {
   });
 
   test('handleWebhook checks config, missing headers, and processes refund.processed event', async () => {
-    delete process.env.RAZORPAY_WEBHOOK_SECRET;
+    process.env.RAZORPAY_WEBHOOK_SECRET = '';
     await expect(paymentService.handleWebhook('{}', 'sig', {})).rejects.toThrow(
       'Webhook secret not configured'
     );

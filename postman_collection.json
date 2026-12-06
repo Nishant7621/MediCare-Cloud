@@ -262,6 +262,14 @@
             "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
             "url": "{{baseUrl}}/admin/audit-logs?limit=25"
           }
+        },
+        {
+          "name": "Get Daily & Status Appointment Metrics (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/admin/metrics"
+          }
         }
       ]
     },

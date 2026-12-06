@@ -24,6 +24,11 @@
       "Type": "String",
       "NoEcho": true,
       "Default": ""
+    },
+    "RazorpayWebhookSecret": {
+      "Type": "String",
+      "NoEcho": true,
+      "Default": ""
     }
   },
   "Globals": {
@@ -262,6 +267,7 @@
             "ALLOWED_ORIGINS": { "Ref": "AllowedWebOrigin" },
             "RAZORPAY_KEY_ID": { "Ref": "RazorpayKeyId" },
             "RAZORPAY_KEY_SECRET": { "Ref": "RazorpayKeySecret" },
+            "RAZORPAY_WEBHOOK_SECRET": { "Ref": "RazorpayWebhookSecret" },
             "WS_API_ENDPOINT": {
               "Fn::Sub": "https://${MediCareWebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/${EnvironmentName}"
             }

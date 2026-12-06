@@ -1,8 +1,17 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Search, ChevronRight, FileText, FileLock2, CheckCircle2, XCircle } from 'lucide-react';
+import {
+  Search,
+  ChevronRight,
+  FileText,
+  FileLock2,
+  CheckCircle2,
+  XCircle,
+  CreditCard
+} from 'lucide-react';
 import ReportVaultPanel from '@/components/ui/ReportVaultPanel';
+import PaymentModalPanel from '@/components/ui/PaymentModalPanel';
 import { apiRequest } from '@/lib/api';
 import { Appointment, AppointmentStatus, PaginatedResult, Prescription } from '@/types/appointments';
 import { UserRole } from '@/types/auth';
@@ -20,6 +29,13 @@ const STATUS_BADGE: Record<AppointmentStatus, string> = {
   CANCELLED: 'bg-rose-100 text-rose-800'
 };
 
+const PAYMENT_BADGE: Record<string, string> = {
+  UNPAID: 'bg-slate-100 text-slate-700',
+  PAID: 'bg-emerald-100 text-emerald-800',
+  FAILED: 'bg-rose-100 text-rose-800',
+  REFUNDED: 'bg-amber-100 text-amber-900'
+};
+
 export default function AppointmentDirectory({
   role,
   refreshTrigger = 0,
@@ -35,6 +51,7 @@ export default function AppointmentDirectory({
   const [error, setError] = useState<string | null>(null);
   const [selectedRx, setSelectedRx] = useState<Prescription | null>(null);
   const [vaultApptId, setVaultApptId] = useState<string | null>(null);
+  const [paymentAppt, setPaymentAppt] = useState<Appointment | null>(null);
 
   const fetchList = useCallback(
     async (pageCursor: string | null = null) => {
@@ -168,6 +185,18 @@ export default function AppointmentDirectory({
         />
       )}
 
+      {paymentAppt && (
+        <PaymentModalPanel
+          appointment={paymentAppt}
+          role={role}
+          onClose={() => setPaymentAppt(null)}
+          onUpdated={() => {
+            fetchList(cursor);
+            setPaymentAppt(null);
+          }}
+        />
+      )}
+
       <div className="mt-4 overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
@@ -214,9 +243,29 @@ export default function AppointmentDirectory({
                     >
                       {appt.status}
                     </span>
+                    <div className="mt-1">
+                      <span
+                        className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          PAYMENT_BADGE[appt.paymentStatus || 'UNPAID'] || 'bg-slate-100 text-slate-700'
+                        }`}
+                      >
+                        {appt.paymentStatus || 'UNPAID'} • INR {appt.feeAmount}
+                      </span>
+                    </div>
                   </td>
                   <td className="py-3 text-right align-top">
                     <div className="flex flex-wrap justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setPaymentAppt(appt)}
+                        className="inline-flex items-center gap-1 rounded border border-indigo-300 bg-indigo-50 px-2 py-1 text-xs font-medium text-indigo-800 hover:bg-indigo-100"
+                      >
+                        <CreditCard className="h-3 w-3" />{' '}
+                        {role === 'PATIENT' && (appt.paymentStatus === 'UNPAID' || appt.paymentStatus === 'FAILED' || !appt.paymentStatus)
+                          ? 'Pay'
+                          : 'Payments'}
+                      </button>
+
                       <button
                         type="button"
                         onClick={() => handleViewDetails(appt.appointmentId)}

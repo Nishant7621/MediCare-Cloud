@@ -195,6 +195,39 @@
           }
         }
       ]
+    },
+    {
+      "name": "Private S3 Medical Reports",
+      "item": [
+        {
+          "name": "Upload Private Medical Report (PDF/JPG/PNG <= 5 MB)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "body": {
+              "mode": "formdata",
+              "formdata": [{ "key": "report", "type": "file", "src": "" }]
+            },
+            "url": "{{baseUrl}}/appointments/{{appointmentId}}/reports"
+          }
+        },
+        {
+          "name": "List Appointment Reports",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/appointments/{{appointmentId}}/reports"
+          }
+        },
+        {
+          "name": "Get Temporary Pre-Signed Report Download URL",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/appointments/{{appointmentId}}/reports/RPT-1001/download"
+          }
+        }
+      ]
     }
   ]
 }

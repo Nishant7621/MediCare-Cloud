@@ -1,8 +1,10 @@
 const express = require('express');
 const appointmentController = require('../controllers/appointmentController');
+const reportController = require('../controllers/reportController');
 const { authMiddleware } = require('../middlewares/authMiddleware');
 const { requireRole } = require('../middlewares/rbacMiddleware');
 const { validateBody } = require('../middlewares/validateMiddleware');
+const { uploadSingleReport } = require('../middlewares/uploadMiddleware');
 const {
   createSlotSchema,
   bookAppointmentSchema,
@@ -44,5 +46,14 @@ router.post(
   validateBody(addPrescriptionSchema),
   appointmentController.addPrescription
 );
+
+router.post(
+  '/:id/reports',
+  requireRole('PATIENT', 'ADMIN'),
+  uploadSingleReport,
+  reportController.uploadReport
+);
+router.get('/:id/reports', reportController.listReports);
+router.get('/:id/reports/:reportId/download', reportController.getDownloadUrl);
 
 module.exports = router;

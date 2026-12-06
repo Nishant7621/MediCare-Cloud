@@ -1,5 +1,7 @@
 const crypto = require('crypto');
 const appointmentDao = require('../dao/appointmentDao');
+const auditDao = require('../dao/auditDao');
+const realtimeService = require('./realtimeService');
 const { ForbiddenError, NotFoundError, BadRequestError } = require('../utils/errors');
 
 const appointmentService = {
@@ -28,7 +30,7 @@ const appointmentService = {
     }
 
     const appointmentId = `APT-${crypto.randomUUID().slice(0, 8)}`;
-    return appointmentDao.bookSlotTransaction({
+    const appointment = await appointmentDao.bookSlotTransaction({
       appointmentId,
       patientId: actor.userId,
       patientName: actor.fullName || actor.email,
@@ -43,6 +45,38 @@ const appointmentService = {
       reason: payload.reason,
       feeAmount: slot.consultationFee || 500
     });
+
+    await Promise.all([
+      auditDao.recordAuditLog({
+        actorId: actor.userId,
+        actorRole: actor.role,
+        actorEmail: actor.email,
+        action: 'APPOINTMENT_BOOKED',
+        entityType: 'APPOINTMENT',
+        entityId: appointmentId,
+        details: { doctorId: slot.doctorId, date: slot.date, startTime: slot.startTime }
+      }),
+      realtimeService.notifyUserRealtime({
+        userId: slot.doctorId,
+        title: 'New Appointment Booked',
+        message: `${actor.fullName || actor.email} booked ${slot.date} at ${slot.startTime}.`,
+        type: 'APPOINTMENT_BOOKED',
+        entityId: appointmentId,
+        eventPayload: { appointmentId, status: 'PENDING', date: slot.date },
+        sendEmailAlert: false
+      }),
+      realtimeService.notifyUserRealtime({
+        userId: actor.userId,
+        email: actor.email,
+        title: 'Appointment Request Received',
+        message: `Your appointment with ${slot.doctorName} on ${slot.date} at ${slot.startTime} is pending confirmation.`,
+        type: 'APPOINTMENT_BOOKED',
+        entityId: appointmentId,
+        eventPayload: { appointmentId, status: 'PENDING', date: slot.date }
+      })
+    ]);
+
+    return appointment;
   },
 
   listAppointments: async (actor, query) => {
@@ -98,13 +132,40 @@ const appointmentService = {
       throw new BadRequestError('Completed appointments cannot be cancelled');
     }
 
-    return appointmentDao.updateStatusTransaction({
+    const updated = await appointmentDao.updateStatusTransaction({
       appointmentId,
       doctorId: appointment.doctorId,
       date: appointment.date,
       status,
       notes
     });
+
+    const recipientUserId = actor.role === 'PATIENT' ? appointment.doctorId : appointment.patientId;
+    const recipientEmail = actor.role === 'PATIENT' ? null : appointment.patientEmail;
+
+    await Promise.all([
+      auditDao.recordAuditLog({
+        actorId: actor.userId,
+        actorRole: actor.role,
+        actorEmail: actor.email,
+        action: 'APPOINTMENT_STATUS_UPDATED',
+        entityType: 'APPOINTMENT',
+        entityId: appointmentId,
+        details: { previousStatus: appointment.status, newStatus: status }
+      }),
+      realtimeService.notifyUserRealtime({
+        userId: recipientUserId,
+        email: recipientEmail,
+        title: `Appointment ${status}`,
+        message: `Appointment ${appointmentId} on ${appointment.date} is now ${status}.`,
+        type: 'APPOINTMENT_STATUS_UPDATED',
+        entityId: appointmentId,
+        eventPayload: { appointmentId, status, date: appointment.date },
+        sendEmailAlert: Boolean(recipientEmail)
+      })
+    ]);
+
+    return updated;
   },
 
   addPrescription: async (actor, appointmentId, payload) => {
@@ -134,6 +195,28 @@ const appointmentService = {
         notes: 'Prescription issued'
       });
     }
+
+    await Promise.all([
+      auditDao.recordAuditLog({
+        actorId: actor.userId,
+        actorRole: actor.role,
+        actorEmail: actor.email,
+        action: 'PRESCRIPTION_ISSUED',
+        entityType: 'PRESCRIPTION',
+        entityId: appointmentId,
+        details: { patientId: appointment.patientId, diagnosis: payload.diagnosis }
+      }),
+      realtimeService.notifyUserRealtime({
+        userId: appointment.patientId,
+        email: appointment.patientEmail,
+        title: 'Digital Prescription Ready',
+        message: `Dr. ${appointment.doctorName || 'Your doctor'} issued your prescription for appointment ${appointmentId}.`,
+        type: 'PRESCRIPTION_ISSUED',
+        entityId: appointmentId,
+        eventPayload: { appointmentId, status: 'COMPLETED' },
+        sendEmailAlert: Boolean(appointment.patientEmail)
+      })
+    ]);
 
     return prescription;
   }

@@ -5,6 +5,8 @@ const { s3Client } = require('../config/aws');
 const config = require('../config/env');
 const appointmentDao = require('../dao/appointmentDao');
 const reportDao = require('../dao/reportDao');
+const auditDao = require('../dao/auditDao');
+const realtimeService = require('./realtimeService');
 const { validateUploadedFile } = require('../utils/fileValidator');
 const { ForbiddenError, NotFoundError } = require('../utils/errors');
 
@@ -50,7 +52,7 @@ const reportService = {
       })
     );
 
-    return reportDao.saveReportMeta({
+    const report = await reportDao.saveReportMeta({
       reportId,
       appointmentId,
       patientId: appointment.patientId,
@@ -60,6 +62,29 @@ const reportService = {
       sizeBytes: validated.sizeBytes,
       s3Key
     });
+
+    await Promise.all([
+      auditDao.recordAuditLog({
+        actorId: actor.userId,
+        actorRole: actor.role,
+        actorEmail: actor.email,
+        action: 'REPORT_UPLOADED',
+        entityType: 'REPORT',
+        entityId: reportId,
+        details: { appointmentId, fileName: validated.safeName }
+      }),
+      realtimeService.notifyUserRealtime({
+        userId: appointment.doctorId,
+        title: 'New Medical Report Uploaded',
+        message: `${validated.safeName} was uploaded for appointment ${appointmentId}.`,
+        type: 'REPORT_UPLOADED',
+        entityId: appointmentId,
+        eventPayload: { appointmentId, reportId },
+        sendEmailAlert: false
+      })
+    ]);
+
+    return report;
   },
 
   listAppointmentReports: async (actor, appointmentId) => {
@@ -90,6 +115,16 @@ const reportService = {
 
     const downloadUrl = await getSignedUrl(s3Client, command, {
       expiresIn: PRESIGNED_TTL_SECONDS
+    });
+
+    await auditDao.recordAuditLog({
+      actorId: actor.userId,
+      actorRole: actor.role,
+      actorEmail: actor.email,
+      action: 'REPORT_DOWNLOAD_URL_ISSUED',
+      entityType: 'REPORT',
+      entityId: report.reportId,
+      details: { appointmentId, fileName: report.fileName }
     });
 
     return {

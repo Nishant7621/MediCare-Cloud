@@ -228,6 +228,42 @@
           }
         }
       ]
+    },
+    {
+      "name": "Notifications & Admin Audit Logs",
+      "item": [
+        {
+          "name": "List My In-App Notifications",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/notifications?limit=20"
+          }
+        },
+        {
+          "name": "Mark Notification Read",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sk\": \"NOTIF#2026-12-10T09:00:00.000Z#NTF-1001\"\n}"
+            },
+            "url": "{{baseUrl}}/notifications/read"
+          }
+        },
+        {
+          "name": "List Immutable Audit Logs (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/admin/audit-logs?limit=25"
+          }
+        }
+      ]
     }
   ]
 }

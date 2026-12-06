@@ -8,6 +8,11 @@ const adminRoutes = require('./routes/adminRoutes');
 const appointmentRoutes = require('./routes/appointmentRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
 const paymentRoutes = require('./routes/paymentRoutes');
+const {
+  apiRateLimiter,
+  authRateLimiter,
+  sanitizeAndGuardInput
+} = require('./middlewares/securityMiddleware');
 
 const app = express();
 
@@ -26,10 +31,12 @@ app.use(
     }
   })
 );
+app.use(apiRateLimiter);
+app.use(sanitizeAndGuardInput);
 
 app.use('/health', healthRoutes);
 app.use('/api/v1/health', healthRoutes);
-app.use('/api/v1/auth', authRoutes);
+app.use('/api/v1/auth', authRateLimiter, authRoutes);
 app.use('/api/v1/admin', adminRoutes);
 app.use('/api/v1/appointments', appointmentRoutes);
 app.use('/api/v1/notifications', notificationRoutes);

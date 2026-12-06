@@ -8,9 +8,31 @@
     "userInterfaceStyle": "light",
     "android": {
       "package": "com.nishant.medicarecloud",
-      "versionCode": 1,
-      "permissions": ["INTERNET", "ACCESS_NETWORK_STATE"]
+      "permissions": [
+        "INTERNET",
+        "ACCESS_NETWORK_STATE"
+      ]
     },
-    "plugins": ["expo-router", "expo-sqlite"]
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "kotlinVersion": "1.9.25"
+          }
+        }
+      ]
+    ],
+    "extra": {
+      "router": {
+        "origin": false
+      },
+      "eas": {
+        "projectId": "b05363d9-d25b-4374-a979-7c4a4f897f44"
+      }
+    },
+    "owner": "nishant7621s-team"
   }
 }

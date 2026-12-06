@@ -1,10 +1,18 @@
+const { mockClient } = require('aws-sdk-client-mock');
+const { SESClient, SendEmailCommand } = require('@aws-sdk/client-ses');
 const {
   defineAuthChallenge,
   createAuthChallenge,
   verifyAuthChallengeResponse
 } = require('../../backend/src/handlers/cognitoTriggers');
 
+const sesMock = mockClient(SESClient);
+
 describe('Cognito Email OTP Custom Auth Triggers', () => {
+  beforeEach(() => {
+    sesMock.reset();
+    sesMock.on(SendEmailCommand).resolves({});
+  });
   test('defineAuthChallenge requests CUSTOM_CHALLENGE initially', async () => {
     const event = { request: { session: [] }, response: {} };
     const result = await defineAuthChallenge(event);

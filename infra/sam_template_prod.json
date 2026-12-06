@@ -29,6 +29,15 @@
       "Type": "String",
       "NoEcho": true,
       "Default": ""
+    },
+    "SmtpUser": {
+      "Type": "String",
+      "Default": ""
+    },
+    "SmtpPass": {
+      "Type": "String",
+      "NoEcho": true,
+      "Default": ""
     }
   },
   "Globals": {
@@ -41,7 +50,11 @@
           "NODE_ENV": { "Ref": "EnvironmentName" },
           "DYNAMODB_TABLE_NAME": { "Ref": "MediCareTable" },
           "S3_PRIVATE_BUCKET_NAME": { "Ref": "PrivateReportsBucket" },
-          "EMAIL_FROM": { "Ref": "EmailFromAddress" }
+          "EMAIL_FROM": { "Ref": "EmailFromAddress" },
+          "SMTP_HOST": "smtp.gmail.com",
+          "SMTP_PORT": "587",
+          "SMTP_USER": { "Ref": "SmtpUser" },
+          "SMTP_PASS": { "Ref": "SmtpPass" }
         }
       }
     }

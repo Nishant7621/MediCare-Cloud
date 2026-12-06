@@ -9,8 +9,10 @@ const {
   QueryCommand,
   TransactWriteCommand
 } = require('@aws-sdk/lib-dynamodb');
+const { SESClient, SendEmailCommand } = require('@aws-sdk/client-ses');
 
 const ddbMock = mockClient(DynamoDBDocumentClient);
+const sesMock = mockClient(SESClient);
 
 const { privateKey: mockPrivateKey, publicKey: mockPublicKey } = crypto.generateKeyPairSync('rsa', {
   modulusLength: 2048,
@@ -46,6 +48,8 @@ const signJwt = (sub, email, role) => {
 describe('Appointment CRUD, Pagination & RBAC Routes', () => {
   beforeEach(() => {
     ddbMock.reset();
+    sesMock.reset();
+    sesMock.on(SendEmailCommand).resolves({});
     resetJwksClientForTest();
   });
 

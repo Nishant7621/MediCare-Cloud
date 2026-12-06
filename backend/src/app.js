@@ -20,7 +20,7 @@ app.use(helmet());
 app.use(
   cors({
     origin: config.allowedOrigins,
-    credentials: true
+    credentials: !config.allowedOrigins.includes('*')
   })
 );
 app.use(

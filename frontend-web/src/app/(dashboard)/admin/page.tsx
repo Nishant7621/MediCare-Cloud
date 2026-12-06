@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import RoleGuard from '@/components/ui/RoleGuard';
+import AppointmentDirectory from '@/components/ui/AppointmentDirectory';
 import { clearAuthSession } from '@/lib/api';
 
 export default function AdminDashboardPage() {
@@ -10,7 +11,7 @@ export default function AdminDashboardPage() {
   return (
     <RoleGuard allowedRoles={['ADMIN']}>
       {(session) => (
-        <main className="mx-auto max-w-5xl px-6 py-8">
+        <main className="mx-auto max-w-6xl space-y-6 px-6 py-8">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
             <div>
               <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-semibold text-indigo-800">
@@ -32,9 +33,8 @@ export default function AdminDashboardPage() {
               Sign Out
             </button>
           </div>
-          <p className="mt-6 text-sm text-slate-600">
-            Admin-only analytics charts, 1,000+ record directory explorer, and immutable DynamoDB audit log viewer.
-          </p>
+
+          <AppointmentDirectory role="ADMIN" />
         </main>
       )}
     </RoleGuard>

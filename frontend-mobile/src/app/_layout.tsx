@@ -10,6 +10,8 @@ export default function RootLayout() {
       }}
     >
       <Stack.Screen name="index" options={{ title: 'MediCare Cloud' }} />
+      <Stack.Screen name="login" options={{ title: 'Sign In' }} />
+      <Stack.Screen name="register" options={{ title: 'Register' }} />
     </Stack>
   );
 }

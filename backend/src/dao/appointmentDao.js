@@ -1,0 +1,434 @@
+const {
+  PutCommand,
+  GetCommand,
+  QueryCommand,
+  TransactWriteCommand
+} = require('@aws-sdk/lib-dynamodb');
+const { docClient } = require('../config/aws');
+const config = require('../config/env');
+const { BadRequestError, ConflictError } = require('../utils/errors');
+
+const encodeCursor = (lastKey) => {
+  if (!lastKey) return null;
+  return Buffer.from(JSON.stringify(lastKey), 'utf8').toString('base64url');
+};
+
+const decodeCursor = (cursor) => {
+  if (!cursor) return undefined;
+  try {
+    const parsed = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
+    if (!parsed || typeof parsed !== 'object' || !parsed.PK || !parsed.SK) {
+      throw new Error('Malformed cursor keys');
+    }
+    return parsed;
+  } catch {
+    throw new BadRequestError('Invalid pagination cursor');
+  }
+};
+
+const buildSearchFilter = ({ status, date, search, includeDate = true }) => {
+  const clauses = [];
+  const names = {};
+  const values = {};
+
+  if (status) {
+    clauses.push('#status = :status');
+    names['#status'] = 'status';
+    values[':status'] = status;
+  }
+  if (includeDate && date) {
+    clauses.push('#date = :date');
+    names['#date'] = 'date';
+    values[':date'] = date;
+  }
+  if (search) {
+    clauses.push('contains(searchKey, :search)');
+    values[':search'] = search.toLowerCase();
+  }
+
+  return {
+    FilterExpression: clauses.length > 0 ? clauses.join(' AND ') : undefined,
+    ExpressionAttributeNames: Object.keys(names).length > 0 ? names : undefined,
+    ExpressionAttributeValues: values
+  };
+};
+
+const appointmentDao = {
+  encodeCursor,
+  decodeCursor,
+
+  createSlot: async ({
+    slotId,
+    doctorId,
+    doctorName,
+    specialization = 'General Medicine',
+    date,
+    startTime,
+    endTime,
+    consultationFee = 500
+  }) => {
+    const createdAt = new Date().toISOString();
+    const item = {
+      PK: `DOCTOR#${doctorId}`,
+      SK: `SLOT#${date}#${slotId}`,
+      GSI1PK: 'ENTITY#SLOT',
+      GSI1SK: `${date}#AVAILABLE#${slotId}`,
+      GSI2PK: 'ENTITY#SLOT_ALL',
+      GSI2SK: `${date}#${slotId}`,
+      entityType: 'DOCTOR_SLOT',
+      slotId,
+      doctorId,
+      doctorName,
+      specialization,
+      date,
+      startTime,
+      endTime,
+      consultationFee,
+      status: 'AVAILABLE',
+      searchKey: `${doctorName} ${specialization} ${date}`.toLowerCase(),
+      createdAt
+    };
+
+    await docClient.send(
+      new PutCommand({
+        TableName: config.dynamoTableName,
+        Item: item
+      })
+    );
+    return item;
+  },
+
+  getSlotById: async (doctorId, date, slotId) => {
+    const res = await docClient.send(
+      new GetCommand({
+        TableName: config.dynamoTableName,
+        Key: {
+          PK: `DOCTOR#${doctorId}`,
+          SK: `SLOT#${date}#${slotId}`
+        }
+      })
+    );
+    return res.Item || null;
+  },
+
+  listAvailableSlots: async ({ date, specialization, search, limit = 20, cursor } = {}) => {
+    const exclusiveStartKey = decodeCursor(cursor);
+    const clauses = ['#status = :avail'];
+    const names = { '#status': 'status' };
+    const values = { ':pk': 'ENTITY#SLOT', ':avail': 'AVAILABLE' };
+
+    let keyCondition = 'GSI1PK = :pk';
+    if (date) {
+      keyCondition += ' AND begins_with(GSI1SK, :datePrefix)';
+      values[':datePrefix'] = `${date}#`;
+    }
+    if (specialization) {
+      clauses.push('contains(specialization, :spec)');
+      values[':spec'] = specialization;
+    }
+    if (search) {
+      clauses.push('contains(searchKey, :search)');
+      values[':search'] = search.toLowerCase();
+    }
+
+    const res = await docClient.send(
+      new QueryCommand({
+        TableName: config.dynamoTableName,
+        IndexName: 'GSI1',
+        KeyConditionExpression: keyCondition,
+        FilterExpression: clauses.join(' AND '),
+        ExpressionAttributeNames: names,
+        ExpressionAttributeValues: values,
+        Limit: limit,
+        ExclusiveStartKey: exclusiveStartKey
+      })
+    );
+
+    return {
+      items: res.Items || [],
+      nextCursor: encodeCursor(res.LastEvaluatedKey)
+    };
+  },
+
+  bookSlotTransaction: async ({
+    appointmentId,
+    patientId,
+    patientName,
+    patientEmail,
+    doctorId,
+    doctorName,
+    specialization,
+    slotId,
+    date,
+    startTime,
+    endTime,
+    reason,
+    feeAmount
+  }) => {
+    const createdAt = new Date().toISOString();
+    const status = 'PENDING';
+    const searchKey = `${appointmentId} ${patientName} ${doctorName} ${specialization || ''} ${reason}`.toLowerCase();
+
+    const appointmentMeta = {
+      PK: `APPT#${appointmentId}`,
+      SK: 'META',
+      GSI1PK: 'ENTITY#APPT',
+      GSI1SK: `${date}#${status}#${appointmentId}`,
+      GSI2PK: `PATIENT#${patientId}`,
+      GSI2SK: `${date}#${appointmentId}`,
+      entityType: 'APPOINTMENT',
+      appointmentId,
+      patientId,
+      patientName,
+      patientEmail,
+      doctorId,
+      doctorName,
+      specialization: specialization || 'General Medicine',
+      slotId,
+      date,
+      startTime,
+      endTime,
+      reason,
+      feeAmount,
+      paymentStatus: 'UNPAID',
+      status,
+      searchKey,
+      createdAt,
+      updatedAt: createdAt
+    };
+
+    const doctorIndexItem = {
+      PK: `DOCTOR#${doctorId}`,
+      SK: `APPT#${date}#${appointmentId}`,
+      entityType: 'DOCTOR_APPT_INDEX',
+      appointmentId,
+      patientId,
+      patientName,
+      doctorId,
+      doctorName,
+      specialization: specialization || 'General Medicine',
+      date,
+      startTime,
+      endTime,
+      reason,
+      feeAmount,
+      paymentStatus: 'UNPAID',
+      status,
+      searchKey,
+      createdAt,
+      updatedAt: createdAt
+    };
+
+    try {
+      await docClient.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            {
+              Update: {
+                TableName: config.dynamoTableName,
+                Key: {
+                  PK: `DOCTOR#${doctorId}`,
+                  SK: `SLOT#${date}#${slotId}`
+                },
+                UpdateExpression: 'SET #status = :booked, GSI1SK = :bookedGsi, appointmentId = :apptId',
+                ConditionExpression: 'attribute_exists(PK) AND #status = :avail',
+                ExpressionAttributeNames: { '#status': 'status' },
+                ExpressionAttributeValues: {
+                  ':booked': 'BOOKED',
+                  ':avail': 'AVAILABLE',
+                  ':bookedGsi': `${date}#BOOKED#${slotId}`,
+                  ':apptId': appointmentId
+                }
+              }
+            },
+            {
+              Put: {
+                TableName: config.dynamoTableName,
+                Item: appointmentMeta,
+                ConditionExpression: 'attribute_not_exists(PK)'
+              }
+            },
+            {
+              Put: {
+                TableName: config.dynamoTableName,
+                Item: doctorIndexItem
+              }
+            }
+          ]
+        })
+      );
+      return appointmentMeta;
+    } catch (err) {
+      if (err?.name === 'TransactionCanceledException') {
+        throw new ConflictError('Selected slot is already booked or unavailable');
+      }
+      throw err;
+    }
+  },
+
+  getAppointmentById: async (appointmentId) => {
+    const res = await docClient.send(
+      new GetCommand({
+        TableName: config.dynamoTableName,
+        Key: {
+          PK: `APPT#${appointmentId}`,
+          SK: 'META'
+        }
+      })
+    );
+    return res.Item || null;
+  },
+
+  listAppointments: async ({ role, userId, status, date, search, limit = 20, cursor } = {}) => {
+    const exclusiveStartKey = decodeCursor(cursor);
+    const filter = buildSearchFilter({ status, date, search, includeDate: role !== 'ADMIN' || !date });
+
+    let queryParams;
+    if (role === 'PATIENT') {
+      queryParams = {
+        TableName: config.dynamoTableName,
+        IndexName: 'GSI2',
+        KeyConditionExpression: 'GSI2PK = :pk',
+        ExpressionAttributeValues: {
+          ':pk': `PATIENT#${userId}`,
+          ...filter.ExpressionAttributeValues
+        },
+        ScanIndexForward: false
+      };
+    } else if (role === 'DOCTOR') {
+      queryParams = {
+        TableName: config.dynamoTableName,
+        KeyConditionExpression: 'PK = :pk AND begins_with(SK, :skPrefix)',
+        ExpressionAttributeValues: {
+          ':pk': `DOCTOR#${userId}`,
+          ':skPrefix': 'APPT#',
+          ...filter.ExpressionAttributeValues
+        },
+        ScanIndexForward: false
+      };
+    } else {
+      let keyCond = 'GSI1PK = :pk';
+      const extraValues = { ':pk': 'ENTITY#APPT' };
+      if (date) {
+        keyCond += ' AND begins_with(GSI1SK, :datePrefix)';
+        extraValues[':datePrefix'] = `${date}#`;
+      }
+      queryParams = {
+        TableName: config.dynamoTableName,
+        IndexName: 'GSI1',
+        KeyConditionExpression: keyCond,
+        ExpressionAttributeValues: {
+          ...extraValues,
+          ...filter.ExpressionAttributeValues
+        },
+        ScanIndexForward: false
+      };
+    }
+
+    if (filter.FilterExpression) {
+      queryParams.FilterExpression = filter.FilterExpression;
+    }
+    if (filter.ExpressionAttributeNames) {
+      queryParams.ExpressionAttributeNames = filter.ExpressionAttributeNames;
+    }
+    queryParams.Limit = limit;
+    if (exclusiveStartKey) {
+      queryParams.ExclusiveStartKey = exclusiveStartKey;
+    }
+
+    const res = await docClient.send(new QueryCommand(queryParams));
+    return {
+      items: res.Items || [],
+      nextCursor: encodeCursor(res.LastEvaluatedKey)
+    };
+  },
+
+  updateStatusTransaction: async ({ appointmentId, doctorId, date, status, notes = '' }) => {
+    const updatedAt = new Date().toISOString();
+    await docClient.send(
+      new TransactWriteCommand({
+        TransactItems: [
+          {
+            Update: {
+              TableName: config.dynamoTableName,
+              Key: { PK: `APPT#${appointmentId}`, SK: 'META' },
+              UpdateExpression: 'SET #status = :status, GSI1SK = :gsi1sk, notes = :notes, updatedAt = :u',
+              ConditionExpression: 'attribute_exists(PK)',
+              ExpressionAttributeNames: { '#status': 'status' },
+              ExpressionAttributeValues: {
+                ':status': status,
+                ':gsi1sk': `${date}#${status}#${appointmentId}`,
+                ':notes': notes,
+                ':u': updatedAt
+              }
+            }
+          },
+          {
+            Update: {
+              TableName: config.dynamoTableName,
+              Key: { PK: `DOCTOR#${doctorId}`, SK: `APPT#${date}#${appointmentId}` },
+              UpdateExpression: 'SET #status = :status, notes = :notes, updatedAt = :u',
+              ExpressionAttributeNames: { '#status': 'status' },
+              ExpressionAttributeValues: {
+                ':status': status,
+                ':notes': notes,
+                ':u': updatedAt
+              }
+            }
+          }
+        ]
+      })
+    );
+
+    return { appointmentId, status, notes, updatedAt };
+  },
+
+  savePrescription: async ({
+    appointmentId,
+    doctorId,
+    patientId,
+    diagnosis,
+    medications,
+    instructions = ''
+  }) => {
+    const createdAt = new Date().toISOString();
+    const item = {
+      PK: `APPT#${appointmentId}`,
+      SK: 'PRESCRIPTION',
+      GSI1PK: `PATIENT_RX#${patientId}`,
+      GSI1SK: `${createdAt}#${appointmentId}`,
+      entityType: 'PRESCRIPTION',
+      appointmentId,
+      doctorId,
+      patientId,
+      diagnosis,
+      medications,
+      instructions,
+      createdAt,
+      updatedAt: createdAt
+    };
+
+    await docClient.send(
+      new PutCommand({
+        TableName: config.dynamoTableName,
+        Item: item
+      })
+    );
+    return item;
+  },
+
+  getPrescription: async (appointmentId) => {
+    const res = await docClient.send(
+      new GetCommand({
+        TableName: config.dynamoTableName,
+        Key: {
+          PK: `APPT#${appointmentId}`,
+          SK: 'PRESCRIPTION'
+        }
+      })
+    );
+    return res.Item || null;
+  }
+};
+
+module.exports = appointmentDao;

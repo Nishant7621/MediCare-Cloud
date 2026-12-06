@@ -5,18 +5,10 @@
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    {
-      "key": "baseUrl",
-      "value": "http://localhost:4000/api/v1"
-    },
-    {
-      "key": "accessToken",
-      "value": ""
-    },
-    {
-      "key": "otpSession",
-      "value": ""
-    }
+    { "key": "baseUrl", "value": "http://localhost:4000/api/v1" },
+    { "key": "accessToken", "value": "" },
+    { "key": "otpSession", "value": "" },
+    { "key": "appointmentId", "value": "APT-1001" }
   ],
   "item": [
     {
@@ -24,10 +16,7 @@
       "item": [
         {
           "name": "Health Check",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/health"
-          }
+          "request": { "method": "GET", "url": "{{baseUrl}}/health" }
         }
       ]
     },
@@ -63,10 +52,7 @@
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"patient@example.com\"\n}"
-            },
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"patient@example.com\"\n}" },
             "url": "{{baseUrl}}/auth/resend-otp"
           }
         },
@@ -75,10 +61,7 @@
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"patient@example.com\"\n}"
-            },
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"patient@example.com\"\n}" },
             "url": "{{baseUrl}}/auth/login-otp/start"
           }
         },
@@ -120,6 +103,95 @@
             "method": "GET",
             "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
             "url": "{{baseUrl}}/admin/overview"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Slots, Appointments & Prescriptions",
+      "item": [
+        {
+          "name": "List Available Doctor Slots (Search & Pagination)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/appointments/slots?limit=20"
+          }
+        },
+        {
+          "name": "Create Doctor Slot (Doctor Only)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"2026-12-10\",\n  \"startTime\": \"10:00\",\n  \"endTime\": \"10:30\",\n  \"consultationFee\": 600\n}"
+            },
+            "url": "{{baseUrl}}/appointments/slots"
+          }
+        },
+        {
+          "name": "Book Appointment Slot (Patient Only)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"doctorId\": \"doc-1\",\n  \"slotId\": \"SLT-1\",\n  \"date\": \"2026-12-10\",\n  \"reason\": \"Routine cardiology consultation\"\n}"
+            },
+            "url": "{{baseUrl}}/appointments"
+          }
+        },
+        {
+          "name": "List Appointments (Paginated, Search & Filter)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/appointments?status=CONFIRMED&limit=20"
+          }
+        },
+        {
+          "name": "Get Appointment Details & Prescription",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/appointments/{{appointmentId}}"
+          }
+        },
+        {
+          "name": "Update Appointment Status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CONFIRMED\",\n  \"notes\": \"Confirmed for morning checkup\"\n}"
+            },
+            "url": "{{baseUrl}}/appointments/{{appointmentId}}/status"
+          }
+        },
+        {
+          "name": "Add Prescription (Doctor Only)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"diagnosis\": \"Seasonal viral fever\",\n  \"medications\": [{\"name\": \"Paracetamol\", \"dosage\": \"500mg BD\", \"durationDays\": 5}],\n  \"instructions\": \"Take after food\"\n}"
+            },
+            "url": "{{baseUrl}}/appointments/{{appointmentId}}/prescription"
           }
         }
       ]

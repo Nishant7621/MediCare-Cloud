@@ -1,7 +1,5 @@
 const crypto = require('crypto');
-const { SESClient, SendEmailCommand } = require('@aws-sdk/client-ses');
-
-const sesClient = new SESClient({ region: process.env.AWS_REGION || 'ap-southeast-2' });
+const { sendEmail } = require('../utils/emailSender');
 
 const defineAuthChallenge = async (event) => {
   const session = event.request.session || [];
@@ -35,25 +33,12 @@ const createAuthChallenge = async (event) => {
   if (!event.request.session || event.request.session.length === 0) {
     secretLoginCode = String(crypto.randomInt(100000, 1000000));
 
-    if (email && process.env.EMAIL_FROM) {
-      try {
-        await sesClient.send(
-          new SendEmailCommand({
-            Source: process.env.EMAIL_FROM,
-            Destination: { ToAddresses: [email] },
-            Message: {
-              Subject: { Data: 'MediCare Cloud Login OTP' },
-              Body: {
-                Text: {
-                  Data: `Your MediCare Cloud one-time verification code is: ${secretLoginCode}. It expires in 5 minutes.`
-                }
-              }
-            }
-          })
-        );
-      } catch (err) {
-        console.warn('SES login OTP send skipped/failed:', err.message);
-      }
+    if (email) {
+      await sendEmail({
+        to: email,
+        subject: 'MediCare Cloud Login OTP',
+        text: `Your MediCare Cloud one-time verification code is: ${secretLoginCode}. It expires in 5 minutes.`
+      });
     }
   } else {
     const previousChallenge = event.request.session[event.request.session.length - 1];

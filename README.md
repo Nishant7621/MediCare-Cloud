@@ -7,6 +7,8 @@ Serverless multi-role Healthcare Appointment & Private Medical Report System eng
 ## Live Cloud Deployment (`ap-southeast-2` Sydney)
 
 - **Hosted Web App (AWS Amplify):** https://main.d1zxso3shys0p7.amplifyapp.com
+- **Android APK Download (Expo EAS):** https://expo.dev/artifacts/eas/ZTtdlW3QI2yLWxPHnZxqn4Qw_XxjABA2McyWFA7L9HY.apk
+- **Android EAS Build & QR Install:** https://expo.dev/accounts/nishant7621s-team/projects/medicare-cloud/builds/7d5c329a-a03d-44d6-a4ff-deab20c4f715
 - **HTTP API Gateway:** https://lphms0hr9j.execute-api.ap-southeast-2.amazonaws.com/prod
 - **WebSocket API Gateway:** wss://e545281b3l.execute-api.ap-southeast-2.amazonaws.com/prod
 - **Database Table:** `MediCareTable-prod` (DynamoDB Single-Table seeded with **1,050 records**)

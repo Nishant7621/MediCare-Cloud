@@ -6,8 +6,8 @@ dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
 const config = {
   nodeEnv: process.env.NODE_ENV || 'development',
   port: Number(process.env.PORT) || 4000,
-  awsRegion: process.env.AWS_REGION || 'ap-south-1',
-  dynamoTableName: process.env.DYNAMODB_TABLE_NAME || 'MediCareTable',
+  awsRegion: process.env.AWS_REGION || 'ap-southeast-2',
+  dynamoTableName: process.env.DYNAMODB_TABLE_NAME || 'MediCareTable-prod',
   s3BucketName: process.env.S3_PRIVATE_BUCKET_NAME || 'medicare-cloud-private-reports',
   cognitoUserPoolId: process.env.COGNITO_USER_POOL_ID || '',
   cognitoClientId: process.env.COGNITO_CLIENT_ID || '',

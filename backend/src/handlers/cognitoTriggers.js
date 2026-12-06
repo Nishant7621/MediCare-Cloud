@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const { SESClient, SendEmailCommand } = require('@aws-sdk/client-ses');
 
-const sesClient = new SESClient({ region: process.env.AWS_REGION || 'ap-south-1' });
+const sesClient = new SESClient({ region: process.env.AWS_REGION || 'ap-southeast-2' });
 
 const defineAuthChallenge = async (event) => {
   const session = event.request.session || [];

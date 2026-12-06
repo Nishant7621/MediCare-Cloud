@@ -8,6 +8,7 @@
     "userInterfaceStyle": "light",
     "android": {
       "package": "com.nishant.medicarecloud",
+      "versionCode": 1,
       "permissions": ["INTERNET", "ACCESS_NETWORK_STATE"]
     },
     "plugins": ["expo-router", "expo-sqlite"]

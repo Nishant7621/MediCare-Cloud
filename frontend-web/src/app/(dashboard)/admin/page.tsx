@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import RoleGuard from '@/components/ui/RoleGuard';
 import AppointmentDirectory from '@/components/ui/AppointmentDirectory';
+import AdminAnalyticsPanel from '@/components/ui/AdminAnalyticsPanel';
+import AuditLogTable from '@/components/ui/AuditLogTable';
 import NotificationBell from '@/components/ui/NotificationBell';
 import { clearAuthSession, getAuthSession } from '@/lib/api';
 import { NotificationItem, useRealtimeEvents } from '@/hooks/useRealtimeEvents';
@@ -54,6 +56,8 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
+          <AdminAnalyticsPanel refreshTrigger={refreshCounter} />
+          <AuditLogTable refreshTrigger={refreshCounter} />
           <AppointmentDirectory role="ADMIN" refreshTrigger={refreshCounter} />
         </main>
       )}

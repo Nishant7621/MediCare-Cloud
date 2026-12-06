@@ -1,27 +1,28 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import NetInfo from '@react-native-community/netinfo';
 import { Link } from 'expo-router';
+import SyncStatusBanner from '@/components/SyncStatusBanner';
 import { clearMobileSession, getMobileSession } from '@/db/sessionStore';
+import { useOfflineSync } from '@/hooks/useOfflineSync';
 import { AuthSession } from '@/types/auth';
 
 export default function MobileHomeScreen() {
-  const [isConnected, setIsConnected] = useState<boolean | null>(true);
   const [session, setSession] = useState<AuthSession | null>(null);
+  const { isConnected, pendingCount, syncing, lastSyncText, triggerSync } = useOfflineSync();
 
   useEffect(() => {
     setSession(getMobileSession());
-    const unsubscribe = NetInfo.addEventListener((state) => {
-      setIsConnected(state.isConnected);
-    });
-    return () => unsubscribe();
   }, []);
 
   return (
     <View style={styles.container}>
-      <Text style={[styles.badge, !isConnected && styles.badgeOffline]}>
-        {isConnected ? 'Online • Sync Active' : 'Offline Mode • Local SQLite Queue'}
-      </Text>
+      <SyncStatusBanner
+        isConnected={isConnected}
+        pendingCount={pendingCount}
+        syncing={syncing}
+        lastSyncText={lastSyncText}
+        onSyncPress={triggerSync}
+      />
       <Text style={styles.title}>MediCare Cloud</Text>
       <Text style={styles.subtitle}>
         Doctor Appointments, Private S3 Clinical Reports &amp; Offline-First Sync
@@ -31,6 +32,14 @@ export default function MobileHomeScreen() {
         <View style={styles.card}>
           <Text style={styles.roleTag}>{session.user.role}</Text>
           <Text style={styles.userEmail}>{session.user.fullName || session.user.email}</Text>
+          <View style={styles.navActions}>
+            <Link href="/appointments" style={styles.primaryBtn}>
+              Open Appointments &amp; Reports
+            </Link>
+            <Link href="/slots" style={styles.secondaryBtn}>
+              Browse / Manage Doctor Slots
+            </Link>
+          </View>
           <Pressable
             style={styles.logoutBtn}
             onPress={() => {
@@ -81,6 +90,7 @@ const styles = StyleSheet.create({
   },
   roleTag: { fontSize: 11, fontWeight: '700', color: '#0f766e', marginBottom: 4 },
   userEmail: { fontSize: 16, fontWeight: '600', color: '#0f172a', marginBottom: 12 },
+  navActions: { gap: 10, marginBottom: 12 },
   logoutBtn: {
     backgroundColor: '#f1f5f9',
     paddingVertical: 10,

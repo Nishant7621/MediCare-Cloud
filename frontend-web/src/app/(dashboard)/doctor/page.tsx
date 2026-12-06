@@ -5,11 +5,14 @@ import { useRouter } from 'next/navigation';
 import { Clock, Stethoscope } from 'lucide-react';
 import RoleGuard from '@/components/ui/RoleGuard';
 import AppointmentDirectory from '@/components/ui/AppointmentDirectory';
-import { apiRequest, clearAuthSession } from '@/lib/api';
+import NotificationBell from '@/components/ui/NotificationBell';
+import { apiRequest, clearAuthSession, getAuthSession } from '@/lib/api';
+import { NotificationItem, useRealtimeEvents } from '@/hooks/useRealtimeEvents';
 import { Appointment } from '@/types/appointments';
 
 export default function DoctorDashboardPage() {
   const router = useRouter();
+  const [sessionSnapshot] = useState(() => getAuthSession());
   const [date, setDate] = useState('2026-12-10');
   const [startTime, setStartTime] = useState('10:00');
   const [endTime, setEndTime] = useState('10:30');
@@ -21,7 +24,20 @@ export default function DoctorDashboardPage() {
   const [durationDays, setDurationDays] = useState(5);
   const [instructions, setInstructions] = useState('');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [latestNotification, setLatestNotification] = useState<NotificationItem | null>(null);
   const [refreshCounter, setRefreshCounter] = useState(0);
+
+  useRealtimeEvents({
+    userId: sessionSnapshot?.user?.userId,
+    role: sessionSnapshot?.user?.role,
+    onEvent: (evt) => {
+      if (evt.notification) {
+        setLatestNotification(evt.notification);
+        setStatusMsg(`${evt.notification.title}: ${evt.notification.message}`);
+      }
+      setRefreshCounter((c) => c + 1);
+    }
+  });
 
   const handlePublishSlot = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,16 +98,19 @@ export default function DoctorDashboardPage() {
                 {session.user.fullName || session.user.email}
               </h1>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                clearAuthSession();
-                router.push('/login');
-              }}
-              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-            >
-              Sign Out
-            </button>
+            <div className="flex items-center gap-3">
+              <NotificationBell incomingNotification={latestNotification} />
+              <button
+                type="button"
+                onClick={() => {
+                  clearAuthSession();
+                  router.push('/login');
+                }}
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Sign Out
+              </button>
+            </div>
           </div>
 
           {statusMsg && (

@@ -264,6 +264,79 @@
           }
         }
       ]
+    },
+    {
+      "name": "Razorpay Payments (Order, Verify, Failure & Refund)",
+      "item": [
+        {
+          "name": "Create Razorpay Order",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"appointmentId\": \"{{appointmentId}}\"\n}"
+            },
+            "url": "{{baseUrl}}/payments/create-order"
+          }
+        },
+        {
+          "name": "Verify Razorpay Checkout Signature",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"appointmentId\": \"{{appointmentId}}\",\n  \"razorpay_order_id\": \"order_test_123\",\n  \"razorpay_payment_id\": \"pay_test_456\",\n  \"razorpay_signature\": \"hmac_sha256_signature\"\n}"
+            },
+            "url": "{{baseUrl}}/payments/verify-order"
+          }
+        },
+        {
+          "name": "Record Razorpay Payment Failure",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"appointmentId\": \"{{appointmentId}}\",\n  \"razorpay_order_id\": \"order_test_123\",\n  \"errorCode\": \"BAD_REQUEST_ERROR\",\n  \"errorDescription\": \"Payment failed by user\"\n}"
+            },
+            "url": "{{baseUrl}}/payments/failure"
+          }
+        },
+        {
+          "name": "Refund Paid Appointment",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"appointmentId\": \"{{appointmentId}}\",\n  \"reason\": \"Patient requested cancellation refund\"\n}"
+            },
+            "url": "{{baseUrl}}/payments/PAY-1001/refund"
+          }
+        },
+        {
+          "name": "List Appointment Payments",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/payments/appointment/{{appointmentId}}"
+          }
+        }
+      ]
     }
   ]
 }

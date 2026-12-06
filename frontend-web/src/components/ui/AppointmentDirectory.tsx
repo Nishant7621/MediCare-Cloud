@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Search, ChevronRight, FileText, CheckCircle2, XCircle } from 'lucide-react';
+import { Search, ChevronRight, FileText, FileLock2, CheckCircle2, XCircle } from 'lucide-react';
+import ReportVaultPanel from '@/components/ui/ReportVaultPanel';
 import { apiRequest } from '@/lib/api';
 import { Appointment, AppointmentStatus, PaginatedResult, Prescription } from '@/types/appointments';
 import { UserRole } from '@/types/auth';
@@ -33,6 +34,7 @@ export default function AppointmentDirectory({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedRx, setSelectedRx] = useState<Prescription | null>(null);
+  const [vaultApptId, setVaultApptId] = useState<string | null>(null);
 
   const fetchList = useCallback(
     async (pageCursor: string | null = null) => {
@@ -158,6 +160,14 @@ export default function AppointmentDirectory({
         </div>
       )}
 
+      {vaultApptId && (
+        <ReportVaultPanel
+          appointmentId={vaultApptId}
+          role={role}
+          onClose={() => setVaultApptId(null)}
+        />
+      )}
+
       <div className="mt-4 overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
@@ -213,6 +223,14 @@ export default function AppointmentDirectory({
                         className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                       >
                         <FileText className="h-3 w-3" /> Rx
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setVaultApptId(appt.appointmentId)}
+                        className="inline-flex items-center gap-1 rounded border border-teal-300 bg-teal-50 px-2 py-1 text-xs font-medium text-teal-800 hover:bg-teal-100"
+                      >
+                        <FileLock2 className="h-3 w-3" /> Reports
                       </button>
 
                       {role === 'DOCTOR' && appt.status === 'PENDING' && (

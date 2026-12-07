@@ -6,7 +6,11 @@ Serverless multi-role Healthcare Appointment & Private Medical Report System eng
 
 ## Live Cloud Deployment (`ap-southeast-2` Sydney)
 
-- **Demo Video (YouTube):** https://www.youtube.com/watch?v=Le0P4MvZpOw
+- **Demo Video (YouTube):** https://www.youtube.com/watch?v=1sFeWKVH2Po
+  - [x] **2 Roles** (Patient Booking + Doctor Confirmation & Digital Prescription)
+  - [x] **Offline** (Android APK with SQLite Offline Queue & Auto-Sync)
+  - [x] **Upload** (Private S3 Medical Report Upload & Pre-signed URL Access)
+  - [x] **Payment Fail** (Razorpay Test Mode Failure Handling & Safe Retry)
 - **Project Drive Folder (Screenshots, Demo & Artifacts):** https://drive.google.com/drive/folders/11YIG5TRSzTdXmTmKTxYlgJHG6FHmjLMt
 - **Hosted Web App (AWS Amplify):** https://main.d1zxso3shys0p7.amplifyapp.com
 - **Android APK Download (Expo EAS):** https://expo.dev/artifacts/eas/ZTtdlW3QI2yLWxPHnZxqn4Qw_XxjABA2McyWFA7L9HY.apk

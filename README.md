@@ -6,6 +6,8 @@ Serverless multi-role Healthcare Appointment & Private Medical Report System eng
 
 ## Live Cloud Deployment (`ap-southeast-2` Sydney)
 
+- **Demo Video (YouTube):** https://www.youtube.com/watch?v=Le0P4MvZpOw
+- **Project Drive Folder (Screenshots, Demo & Artifacts):** https://drive.google.com/drive/folders/11YIG5TRSzTdXmTmKTxYlgJHG6FHmjLMt
 - **Hosted Web App (AWS Amplify):** https://main.d1zxso3shys0p7.amplifyapp.com
 - **Android APK Download (Expo EAS):** https://expo.dev/artifacts/eas/ZTtdlW3QI2yLWxPHnZxqn4Qw_XxjABA2McyWFA7L9HY.apk
 - **Android EAS Build & QR Install:** https://expo.dev/accounts/nishant7621s-team/projects/medicare-cloud/builds/7d5c329a-a03d-44d6-a4ff-deab20c4f715

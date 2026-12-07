@@ -15,6 +15,7 @@ node_modules/
 # Next.js
 /frontend-web/.next/
 /frontend-web/out/
+*.zip
 
 # React Native / Expo
 /frontend-mobile/.expo/

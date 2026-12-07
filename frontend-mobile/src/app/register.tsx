@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -10,6 +10,7 @@ import {
   View
 } from 'react-native';
 import { Link, useRouter } from 'expo-router';
+import { getMobileSession } from '@/db/sessionStore';
 import { mobileApiRequest } from '@/services/api';
 
 export default function MobileRegisterScreen() {
@@ -21,6 +22,12 @@ export default function MobileRegisterScreen() {
   const [role, setRole] = useState<'PATIENT' | 'DOCTOR'>('PATIENT');
   const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (getMobileSession()) {
+      router.replace('/');
+    }
+  }, [router]);
 
   const submitRegistration = async () => {
     setLoading(true);

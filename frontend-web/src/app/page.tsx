@@ -1,5 +1,5 @@
-import Link from 'next/link';
 import { ShieldCheck, CalendarCheck, FileLock2, Activity } from 'lucide-react';
+import HomeAuthActions from '@/components/ui/HomeAuthActions';
 
 export default function HomePage() {
   return (
@@ -43,20 +43,7 @@ export default function HomePage() {
         </div>
       </div>
 
-      <div className="mt-8 flex flex-wrap gap-3">
-        <Link
-          href="/login"
-          className="rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800"
-        >
-          Login with Email + OTP
-        </Link>
-        <Link
-          href="/register"
-          className="rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
-        >
-          Create Account
-        </Link>
-      </div>
+      <HomeAuthActions />
     </main>
   );
 }

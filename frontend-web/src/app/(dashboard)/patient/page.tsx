@@ -1,14 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { CalendarPlus } from 'lucide-react';
+import { CalendarPlus, CheckCircle2 } from 'lucide-react';
 import RoleGuard from '@/components/ui/RoleGuard';
 import AppointmentDirectory from '@/components/ui/AppointmentDirectory';
 import NotificationBell from '@/components/ui/NotificationBell';
 import { apiRequest, clearAuthSession, getAuthSession } from '@/lib/api';
 import { NotificationItem, useRealtimeEvents } from '@/hooks/useRealtimeEvents';
-import { DoctorSlot, PaginatedResult } from '@/types/appointments';
+import { Appointment, DoctorSlot, PaginatedResult } from '@/types/appointments';
 
 export default function PatientDashboardPage() {
   const router = useRouter();
@@ -17,9 +17,16 @@ export default function PatientDashboardPage() {
   const [selectedSlot, setSelectedSlot] = useState<DoctorSlot | null>(null);
   const [reason, setReason] = useState('');
   const [specFilter, setSpecFilter] = useState('');
+  const [bookingSubmitting, setBookingSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [isErrorFeedback, setIsErrorFeedback] = useState(false);
+  const [latestBookedAppt, setLatestBookedAppt] = useState<Appointment | null>(null);
   const [latestNotification, setLatestNotification] = useState<NotificationItem | null>(null);
   const [refreshCounter, setRefreshCounter] = useState(0);
+
+  const bookingFormRef = useRef<HTMLFormElement>(null);
+  const reasonInputRef = useRef<HTMLInputElement>(null);
+  const directoryRef = useRef<HTMLDivElement>(null);
 
   useRealtimeEvents({
     userId: sessionSnapshot?.user?.userId,
@@ -50,12 +57,21 @@ export default function PatientDashboardPage() {
     loadSlots();
   }, [loadSlots, refreshCounter]);
 
+  useEffect(() => {
+    if (selectedSlot) {
+      bookingFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      reasonInputRef.current?.focus();
+    }
+  }, [selectedSlot]);
+
   const handleBookSlot = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedSlot) return;
+    setBookingSubmitting(true);
     setFeedback(null);
+    setIsErrorFeedback(false);
     try {
-      await apiRequest('/api/v1/appointments', {
+      const res = await apiRequest<{ data: Appointment }>('/api/v1/appointments', {
         method: 'POST',
         body: JSON.stringify({
           doctorId: selectedSlot.doctorId,
@@ -64,12 +80,22 @@ export default function PatientDashboardPage() {
           reason
         })
       });
+      const created = res.data;
+      setLatestBookedAppt(created);
+      setSlots((prev) => prev.filter((s) => s.slotId !== selectedSlot.slotId));
       setSelectedSlot(null);
       setReason('');
-      setFeedback('Appointment slot reserved! Pending doctor confirmation.');
+      setFeedback(
+        `Appointment ${created.appointmentId} booked with ${created.doctorName} on ${created.date} at ${created.startTime}! Pending doctor confirmation.`
+      );
       setRefreshCounter((c) => c + 1);
+      setTimeout(() => setRefreshCounter((c) => c + 1), 800);
+      directoryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) {
+      setIsErrorFeedback(true);
       setFeedback(err instanceof Error ? err.message : 'Booking failed');
+    } finally {
+      setBookingSubmitting(false);
     }
   };
 
@@ -102,8 +128,16 @@ export default function PatientDashboardPage() {
           </div>
 
           {feedback && (
-            <div className="rounded-lg border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">
-              {feedback}
+            <div
+              role="status"
+              className={`flex items-center gap-2 rounded-lg border px-4 py-3 text-sm font-medium ${
+                isErrorFeedback
+                  ? 'border-rose-200 bg-rose-50 text-rose-900'
+                  : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              }`}
+            >
+              {!isErrorFeedback && <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" />}
+              <span>{feedback}</span>
             </div>
           )}
 
@@ -121,42 +155,16 @@ export default function PatientDashboardPage() {
               />
             </div>
 
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {slots.map((slot) => (
-                <div
-                  key={slot.slotId}
-                  className="flex flex-col justify-between rounded-lg border border-slate-200 p-4"
-                >
-                  <div>
-                    <div className="text-sm font-bold text-slate-900">{slot.doctorName}</div>
-                    <div className="text-xs font-medium text-teal-700">{slot.specialization}</div>
-                    <div className="mt-2 text-xs text-slate-600">
-                      {slot.date} • {slot.startTime} - {slot.endTime}
-                    </div>
-                    <div className="mt-1 text-xs font-semibold text-slate-800">
-                      Fee: INR {slot.consultationFee}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedSlot(slot)}
-                    className="mt-3 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
-                  >
-                    Book Slot
-                  </button>
-                </div>
-              ))}
-            </div>
-
             {selectedSlot && (
               <form
+                ref={bookingFormRef}
                 onSubmit={handleBookSlot}
-                className="mt-5 rounded-xl border border-teal-200 bg-teal-50 p-4 space-y-3"
+                className="mt-4 rounded-xl border-2 border-teal-500 bg-teal-50 p-4 space-y-3 shadow-sm"
               >
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-semibold text-teal-950">
-                    Confirm Booking: {selectedSlot.doctorName} ({selectedSlot.date} at{' '}
-                    {selectedSlot.startTime})
+                    Complete Booking: {selectedSlot.doctorName} ({selectedSlot.date} at{' '}
+                    {selectedSlot.startTime}) — INR {selectedSlot.consultationFee}
                   </p>
                   <button
                     type="button"
@@ -167,25 +175,71 @@ export default function PatientDashboardPage() {
                   </button>
                 </div>
                 <input
+                  ref={reasonInputRef}
                   type="text"
                   required
                   minLength={3}
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
-                  placeholder="Describe symptoms or consultation reason"
-                  className="w-full rounded-lg border border-teal-300 bg-white px-3 py-2 text-sm focus:outline-none"
+                  placeholder="Describe symptoms or consultation reason (min 3 chars)"
+                  className="w-full rounded-lg border border-teal-300 bg-white px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
                 />
                 <button
                   type="submit"
-                  className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
+                  disabled={bookingSubmitting}
+                  className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
                 >
-                  Reserve Slot
+                  {bookingSubmitting ? 'Booking Appointment...' : 'Confirm & Book Appointment'}
                 </button>
               </form>
             )}
+
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {slots.map((slot) => {
+                const isSelected = selectedSlot?.slotId === slot.slotId;
+                return (
+                  <div
+                    key={slot.slotId}
+                    className={`flex flex-col justify-between rounded-lg border p-4 transition-colors ${
+                      isSelected
+                        ? 'border-teal-600 bg-teal-50/40 ring-2 ring-teal-200'
+                        : 'border-slate-200'
+                    }`}
+                  >
+                    <div>
+                      <div className="text-sm font-bold text-slate-900">{slot.doctorName}</div>
+                      <div className="text-xs font-medium text-teal-700">{slot.specialization}</div>
+                      <div className="mt-2 text-xs text-slate-600">
+                        {slot.date} • {slot.startTime} - {slot.endTime}
+                      </div>
+                      <div className="mt-1 text-xs font-semibold text-slate-800">
+                        Fee: INR {slot.consultationFee}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSlot(slot)}
+                      className={`mt-3 rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                        isSelected
+                          ? 'bg-teal-900 text-white'
+                          : 'bg-teal-700 text-white hover:bg-teal-800'
+                      }`}
+                    >
+                      {isSelected ? 'Selected — Enter Reason Above' : 'Book Slot'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
           </section>
 
-          <AppointmentDirectory role="PATIENT" refreshTrigger={refreshCounter} />
+          <div ref={directoryRef}>
+            <AppointmentDirectory
+              role="PATIENT"
+              refreshTrigger={refreshCounter}
+              optimisticAppointment={latestBookedAppt}
+            />
+          </div>
         </main>
       )}
     </RoleGuard>

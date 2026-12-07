@@ -19,6 +19,7 @@ import { UserRole } from '@/types/auth';
 interface AppointmentDirectoryProps {
   role: UserRole;
   refreshTrigger?: number;
+  optimisticAppointment?: Appointment | null;
   onSelectForRx?: (appointment: Appointment) => void;
 }
 
@@ -39,6 +40,7 @@ const PAYMENT_BADGE: Record<string, string> = {
 export default function AppointmentDirectory({
   role,
   refreshTrigger = 0,
+  optimisticAppointment = null,
   onSelectForRx
 }: AppointmentDirectoryProps) {
   const [items, setItems] = useState<Appointment[]>([]);
@@ -82,6 +84,19 @@ export default function AppointmentDirectory({
     setCursor(null);
     fetchList(null);
   }, [fetchList, refreshTrigger]);
+
+  useEffect(() => {
+    if (!optimisticAppointment) return;
+    setItems((prev) => {
+      if (prev.some((a) => a.appointmentId === optimisticAppointment.appointmentId)) {
+        return prev;
+      }
+      if (statusFilter && optimisticAppointment.status !== statusFilter) {
+        return prev;
+      }
+      return [optimisticAppointment, ...prev];
+    });
+  }, [optimisticAppointment, statusFilter]);
 
   const handleStatusChange = async (appointmentId: string, newStatus: AppointmentStatus) => {
     try {

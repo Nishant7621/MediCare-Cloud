@@ -1,14 +1,16 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { KeyRound, Mail } from 'lucide-react';
-import { apiRequest, saveAuthSession } from '@/lib/api';
+import { apiRequest, getAuthSession, saveAuthSession } from '@/lib/api';
 import { AuthSession } from '@/types/auth';
 
 export default function LoginPage() {
   const router = useRouter();
+  const [checkingSession, setCheckingSession] = useState(true);
+  const [activeSession, setActiveSession] = useState<AuthSession | null>(null);
   const [mode, setMode] = useState<'otp' | 'password'>('otp');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -17,6 +19,16 @@ export default function LoginPage() {
   const [otpSent, setOtpSent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const existing = getAuthSession();
+    if (existing?.user?.role) {
+      setActiveSession(existing);
+      router.replace(`/${existing.user.role.toLowerCase()}`);
+      return;
+    }
+    setCheckingSession(false);
+  }, [router]);
 
   const routeByRole = (authData: AuthSession) => {
     saveAuthSession(authData);
@@ -75,6 +87,20 @@ export default function LoginPage() {
       setLoading(false);
     }
   };
+
+  if (checkingSession || activeSession) {
+    return (
+      <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center px-6 text-center">
+        <div className="w-full rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <p className="text-sm font-semibold text-slate-800">
+            {activeSession
+              ? `Already signed in as ${activeSession.user.email}. Redirecting to your ${activeSession.user.role} portal...`
+              : 'Checking active session...'}
+          </p>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-10">

@@ -1,13 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { MailCheck, UserPlus } from 'lucide-react';
-import { apiRequest } from '@/lib/api';
+import { apiRequest, getAuthSession } from '@/lib/api';
 
 export default function RegisterPage() {
   const router = useRouter();
+  const [checkingSession, setCheckingSession] = useState(true);
   const [step, setStep] = useState<'register' | 'otp'>('register');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -18,6 +19,15 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const existing = getAuthSession();
+    if (existing?.user?.role) {
+      router.replace(`/${existing.user.role.toLowerCase()}`);
+      return;
+    }
+    setCheckingSession(false);
+  }, [router]);
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,6 +85,14 @@ export default function RegisterPage() {
       setError(err instanceof Error ? err.message : 'Could not resend OTP');
     }
   };
+
+  if (checkingSession) {
+    return (
+      <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center px-6 text-center text-sm text-slate-600">
+        Checking active session...
+      </main>
+    );
+  }
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-10">

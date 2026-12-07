@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -10,7 +10,7 @@ import {
   View
 } from 'react-native';
 import { Link, useRouter } from 'expo-router';
-import { saveMobileSession } from '@/db/sessionStore';
+import { getMobileSession, saveMobileSession } from '@/db/sessionStore';
 import { mobileApiRequest } from '@/services/api';
 import { AuthSession } from '@/types/auth';
 
@@ -23,6 +23,12 @@ export default function MobileLoginScreen() {
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (getMobileSession()) {
+      router.replace('/');
+    }
+  }, [router]);
 
   const handleSuccess = (authData: AuthSession) => {
     saveMobileSession(authData);

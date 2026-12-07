@@ -8,7 +8,7 @@ Serverless multi-role Healthcare Appointment & Private Medical Report System eng
 
 - **Demo Video (YouTube):** https://www.youtube.com/watch?v=1sFeWKVH2Po
   - [x] **2 Roles** (Patient Booking + Doctor Confirmation & Digital Prescription)
-  - [x] **Offline** (Android APK with SQLite Offline Queue & Auto-Sync)
+  - [x] **Offline** (Android APK working offline with cached local data)
   - [x] **Upload** (Private S3 Medical Report Upload & Pre-signed URL Access)
   - [x] **Payment Fail** (Razorpay Test Mode Failure Handling & Safe Retry)
 - **Project Drive Folder (Screenshots, Demo & Artifacts):** https://drive.google.com/drive/folders/11YIG5TRSzTdXmTmKTxYlgJHG6FHmjLMt

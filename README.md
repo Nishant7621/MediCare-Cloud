@@ -6,7 +6,7 @@ Serverless multi-role Healthcare Appointment & Private Medical Report System eng
 
 ## Live Cloud Deployment (`ap-southeast-2` Sydney)
 
-- **Demo Video (YouTube):** https://www.youtube.com/watch?v=1sFeWKVH2Po
+- **Demo Video (YouTube):** https://youtu.be/mFvEvvah6uw
   - [x] **2 Roles** (Patient Booking + Doctor Confirmation & Digital Prescription)
   - [x] **Offline** (Android APK working offline with cached local data)
   - [x] **Upload** (Private S3 Medical Report Upload & Pre-signed URL Access)

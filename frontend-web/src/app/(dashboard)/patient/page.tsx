@@ -42,7 +42,7 @@ export default function PatientDashboardPage() {
 
   const loadSlots = useCallback(async () => {
     try {
-      const params = new URLSearchParams({ limit: '12' });
+      const params = new URLSearchParams({ limit: '24' });
       if (specFilter.trim()) params.set('search', specFilter.trim());
       const res = await apiRequest<{ data: PaginatedResult<DoctorSlot> }>(
         `/api/v1/appointments/slots?${params.toString()}`

@@ -131,22 +131,43 @@ const appointmentDao = {
       values[':search'] = search.toLowerCase();
     }
 
-    const res = await docClient.send(
-      new QueryCommand({
-        TableName: config.dynamoTableName,
-        IndexName: 'GSI1',
-        KeyConditionExpression: keyCondition,
-        FilterExpression: clauses.join(' AND '),
-        ExpressionAttributeNames: names,
-        ExpressionAttributeValues: values,
-        Limit: limit,
-        ExclusiveStartKey: exclusiveStartKey
-      })
-    );
+    const fetchLimit = !cursor ? Math.max(limit, 250) : limit;
+    let items = [];
+    let lastKey = exclusiveStartKey;
+    let page = 0;
 
+    do {
+      const res = await docClient.send(
+        new QueryCommand({
+          TableName: config.dynamoTableName,
+          IndexName: 'GSI1',
+          KeyConditionExpression: keyCondition,
+          FilterExpression: clauses.join(' AND '),
+          ExpressionAttributeNames: names,
+          ExpressionAttributeValues: values,
+          ScanIndexForward: false,
+          Limit: fetchLimit,
+          ExclusiveStartKey: lastKey
+        })
+      );
+      items = items.concat(res.Items || []);
+      lastKey = res.LastEvaluatedKey;
+      page += 1;
+    } while ((search || specialization) && items.length === 0 && lastKey && page < 5);
+
+    if (!cursor) {
+      items.sort((a, b) => {
+        const aSeed = String(a.slotId || '').startsWith('SLT-SEED-') ? 1 : 0;
+        const bSeed = String(b.slotId || '').startsWith('SLT-SEED-') ? 1 : 0;
+        if (aSeed !== bSeed) return aSeed - bSeed;
+        return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+      });
+    }
+
+    const sliced = items.slice(0, limit);
     return {
-      items: res.Items || [],
-      nextCursor: encodeCursor(res.LastEvaluatedKey)
+      items: sliced,
+      nextCursor: encodeCursor(lastKey)
     };
   },
 
